@@ -65,6 +65,7 @@
   <div style="margin-top:14px">
     <form method="POST" action="{{ url_for('tasks.add_category') }}"
           style="display:flex;gap:8px;margin-bottom:12px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <input type="text" name="name" placeholder="New category..."
              style="flex:1;padding:8px 10px;border:1px solid #ddd;
                     border-radius:8px;font-size:14px"/>

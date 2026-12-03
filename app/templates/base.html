@@ -33,9 +33,10 @@
           {{ current_user.username }}
         </a>
 
-        <a href="{{ url_for('auth.logout') }}" class="btn btn-outline">
-          Logout
-        </a>
+        <form method="POST" action="{{ url_for('auth.logout') }}" style="display:inline;margin:0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-outline">Logout</button>
+        </form>
 
       {% else %}
         <a href="{{ url_for('auth.login') }}">Login</a>
