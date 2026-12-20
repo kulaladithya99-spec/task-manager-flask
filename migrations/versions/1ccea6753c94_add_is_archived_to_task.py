@@ -1,7 +1,7 @@
 """add is_archived to task
 
 Revision ID: 1ccea6753c94
-Revises: 
+Revises: 0d8e4b7c1a2f
 Create Date: 2026-07-18 21:01:27.648728
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '1ccea6753c94'
-down_revision = None
+down_revision = '0d8e4b7c1a2f'
 branch_labels = None
 depends_on = None
 

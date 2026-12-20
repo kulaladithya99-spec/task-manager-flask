@@ -48,16 +48,11 @@ https://task-manager-flask-qpgq.onrender.com
    FLASK_DEBUG=false
    ```
 
-5. **Prepare the database**
-   - For an existing database:
-     ```powershell
-     flask --app run db upgrade
-     ```
-   - For a brand-new empty database:
-     ```powershell
-     python -c "from app import create_app; from app.models import db; app = create_app(); app.app_context().push(); db.create_all()"
-     flask --app run db stamp head
-     ```
+5. **Initialize / upgrade the database**
+   ```powershell
+   flask --app run db upgrade
+   ```
+   *(Works on both brand-new empty databases and existing databases.)*
 
 6. **Run the application**
    ```powershell

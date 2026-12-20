@@ -57,7 +57,8 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 ## 3. Database Setup & Migrations
 
-### Upgrading an existing database
+### Initialize or upgrade a database
+Whether starting from a brand-new empty database or upgrading an existing one, run:
 ```powershell
 flask --app run db upgrade
 ```
@@ -67,14 +68,7 @@ Inspect current migration state:
 flask --app run db current
 flask --app run db heads
 flask --app run db history
-```
-
-### Initializing a brand-new empty database
-The earliest existing Alembic migration (`1ccea6753c94`) alters existing tables without an initial `create_table` revision. When starting from a completely empty database (no `instance/taskmanager.db` yet), create the tables first and stamp the Alembic head:
-
-```powershell
-python -c "from app import create_app; from app.models import db; app = create_app(); app.app_context().push(); db.create_all()"
-flask --app run db stamp head
+flask --app run db check
 ```
 
 ---
