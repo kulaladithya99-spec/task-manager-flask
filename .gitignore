@@ -8,3 +8,5 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
+APPLICATION_BUG_AUDIT_REPORT.md
+JWT_BUG_FIX_REPORT.md

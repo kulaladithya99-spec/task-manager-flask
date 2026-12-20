@@ -4,47 +4,77 @@
 {% block content %}
 
 <div class="page-header">
-  <h2>Hidden Tasks</h2>
-  <a href="{{ url_for('tasks.index') }}" class="btn">← Back to Tasks</a>
+  <div>
+    <h1 class="page-title">Hidden Tasks</h1>
+    <p class="page-subtitle">Tasks hidden from your active list and dashboard</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('tasks.index') }}" class="btn">← Back to Tasks</a>
+  </div>
 </div>
 
-<p style="font-size:13px;color:#888;margin-bottom:10px">
-  {{ tasks|length }} hidden task{{ 's' if tasks|length != 1 }}
-</p>
+<div class="task-list-meta">
+  <p class="task-count">
+    {{ tasks|length }} hidden task{{ 's' if tasks|length != 1 }}
+  </p>
+</div>
 
 {% if tasks %}
   {% for task in tasks %}
-  <div class="task-card">
+  <article class="task-card {% if task.done %}done{% endif %} {% if task.is_overdue %}overdue{% endif %}">
     <div class="task-top">
-      <div class="task-title">{{ task.title }}</div>
+      <div class="task-title {% if task.done %}done{% endif %}">
+        {{ task.title }}
+        {% if task.description %}
+        <div class="task-desc">
+          {{ task.description }}
+        </div>
+        {% endif %}
+      </div>
     </div>
 
     <div class="task-meta">
+      {% if task.done %}
+      <span class="badge badge-done">Completed</span>
+      {% else %}
+      <span class="badge badge-pending">Pending</span>
+      {% endif %}
       <span class="badge badge-{{ task.priority }}">{{ task.priority }} priority</span>
       {% if task.category %}
       <span class="badge badge-category">{{ task.category.name }}</span>
       {% endif %}
+      {% if task.due_date %}
+      <span class="badge {% if task.is_overdue %}badge-overdue{% else %}badge-date{% endif %}">
+        {% if task.is_overdue %}Overdue — {% endif %}
+        Due {{ task.due_date.strftime('%d %b %Y') }}
+      </span>
+      {% endif %}
     </div>
 
-    <div class="task-actions">
-      <a href="{{ url_for('tasks.toggle_hide', task_id=task.id) }}"
-         class="btn btn-outline"
-         style="font-size:13px;padding:7px 10px">
-        📂 Unhide
-      </a>
-      <a href="{{ url_for('tasks.delete', task_id=task.id) }}"
-         class="btn btn-danger"
-         style="font-size:13px;padding:7px 10px"
-         onclick="return confirm('Permanently delete this task?')">
-        🗑 Delete Permanently
-      </a>
+    <div class="task-actions hidden-actions">
+      <form method="POST" action="{{ url_for('tasks.toggle_hide', task_id=task.id) }}" class="task-action-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-primary task-action-btn">
+          <span aria-hidden="true">📂</span> Restore
+        </button>
+      </form>
+      <form method="POST" action="{{ url_for('tasks.delete', task_id=task.id) }}" class="task-action-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit"
+                class="btn btn-danger task-action-btn"
+                onclick="return confirm('Permanently delete this task?')">
+          <span aria-hidden="true">🗑</span> Delete Permanently
+        </button>
+      </form>
     </div>
-  </div>
+  </article>
   {% endfor %}
 {% else %}
-  <div class="empty-state">
-    <div class="empty-icon">📂</div>
-    <div class="empty-text">No hidden tasks</div>
+  <div class="card empty-state">
+    <div class="empty-icon" aria-hidden="true">📂</div>
+    <div class="empty-title">No hidden tasks</div>
+    <div class="empty-text">Tasks you hide from My Tasks will appear here until you restore or permanently delete them.</div>
+    <a href="{{ url_for('tasks.index') }}" class="btn btn-primary">← Back to My Tasks</a>
   </div>
 {% endif %}
 

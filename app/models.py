@@ -1,7 +1,7 @@
 from flask_sqlalchemy import SQLAlchemy
-from flask_login import LoginManager
 from datetime import datetime
 from flask_migrate import Migrate
+from sqlalchemy import or_
 
 db = SQLAlchemy()
 migrate = Migrate()
@@ -65,6 +65,11 @@ class Task(db.Model):
 
     def __repr__(self):
         return f'<Task {self.title}>'
+
+    @classmethod
+    def active_filter(cls):
+        """Match non-deleted tasks, including legacy rows with NULL is_deleted."""
+        return or_(cls.is_deleted.is_(False), cls.is_deleted.is_(None))
 
     @property
     def is_overdue(self):

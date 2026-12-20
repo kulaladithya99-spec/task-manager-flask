@@ -4,61 +4,73 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>{% block title %}Task Manager{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235b4fd8'/%3E%3Cpath d='M18 33l9 9 19-19' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet"
         href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <!-- Navbar -->
-  <nav class="navbar">
-    <a href="{{ url_for('dashboard.home') }}" class="nav-brand">
-      ✅ TaskManager
-    </a>
-
-    <div class="nav-links">
-      {% if current_user.is_authenticated %}
-
-        <a href="{{ url_for('dashboard.home') }}"
-           class="{% if request.endpoint == 'dashboard.home' %}nav-active{% endif %}">
-          Dashboard
+  <header class="site-header">
+    <nav class="navbar" aria-label="Primary navigation">
+      <div class="navbar-inner">
+        <a href="{{ url_for('dashboard.home') }}" class="nav-brand">
+          <span aria-hidden="true">✅</span> TaskManager
         </a>
 
-        <a href="{{ url_for('tasks.index') }}"
-           class="{% if request.endpoint and 'tasks.' in request.endpoint %}nav-active{% endif %}">
-          My Tasks
-        </a>
+        <div class="nav-links">
+          {% if current_user.is_authenticated %}
 
-        <a href="{{ url_for('auth.profile') }}"
-           class="{% if request.endpoint == 'auth.profile' %}nav-active{% endif %}">
-          {{ current_user.username }}
-        </a>
+            <a href="{{ url_for('dashboard.home') }}"
+               class="{% if request.endpoint == 'dashboard.home' %}nav-active{% endif %}"
+               {% if request.endpoint == 'dashboard.home' %}aria-current="page"{% endif %}>
+              Dashboard
+            </a>
 
-        <form method="POST" action="{{ url_for('auth.logout') }}" style="display:inline;margin:0">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <button type="submit" class="btn btn-outline">Logout</button>
-        </form>
+            <a href="{{ url_for('tasks.index') }}"
+               class="{% if request.endpoint and 'tasks.' in request.endpoint %}nav-active{% endif %}"
+               {% if request.endpoint and 'tasks.' in request.endpoint %}aria-current="page"{% endif %}>
+              My Tasks
+            </a>
 
-      {% else %}
-        <a href="{{ url_for('auth.login') }}">Login</a>
-        <a href="{{ url_for('auth.register') }}"
-           class="btn btn-primary">Register</a>
-      {% endif %}
-    </div>
-  </nav>
+            <a href="{{ url_for('auth.profile') }}"
+               class="{% if request.endpoint in ['auth.profile', 'auth.settings'] %}nav-active{% endif %}"
+               {% if request.endpoint in ['auth.profile', 'auth.settings'] %}aria-current="page"{% endif %}>
+              {{ current_user.username }}
+            </a>
 
-  <!-- Flash messages -->
-  <div class="flash-box">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="flash flash-{{ category }}">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
-  </div>
+            <form method="POST" action="{{ url_for('auth.logout') }}" class="nav-logout-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button type="submit" class="btn btn-outline">Logout</button>
+            </form>
+
+          {% else %}
+            <a href="{{ url_for('auth.login') }}"
+               class="{% if request.endpoint == 'auth.login' %}nav-active{% endif %}"
+               {% if request.endpoint == 'auth.login' %}aria-current="page"{% endif %}>Login</a>
+            <a href="{{ url_for('auth.register') }}"
+               class="btn btn-primary"
+               {% if request.endpoint == 'auth.register' %}aria-current="page"{% endif %}>Register</a>
+          {% endif %}
+        </div>
+      </div>
+    </nav>
+  </header>
 
   <!-- Page content -->
-  <main class="container">
+  <main id="main-content" class="container" tabindex="-1">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-box" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}" role="alert">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
     {% block content %}{% endblock %}
   </main>
 

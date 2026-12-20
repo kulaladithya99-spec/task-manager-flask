@@ -15,7 +15,7 @@ def create_app(test_config=None):
     app = Flask(__name__)
 
     app.config['SECRET_KEY']                  = os.getenv('SECRET_KEY')
-    app.config['SQLALCHEMY_DATABASE_URI']     = os.getenv('DATABASE_URL')
+    app.config['SQLALCHEMY_DATABASE_URI']     = os.getenv('DATABASE_URL') or 'sqlite:///taskmanager.db'
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
     if test_config:

@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, current_app, jsonify, request
 import jwt
-from sqlalchemy import or_
+from sqlalchemy import func
 from werkzeug.security import check_password_hash
 
 from app.decorators import token_required
@@ -26,11 +26,11 @@ def api_login():
     if not isinstance(email, str) or not isinstance(password, str):
         return jsonify({'error': 'Email and password must be strings'}), 400
 
-    email = email.strip()
+    email = email.strip().lower()
     if not email or not password:
         return jsonify({'error': 'Email and password are required'}), 400
 
-    user = User.query.filter_by(email=email).first()
+    user = User.query.filter(func.lower(User.email) == email).first()
 
     if user and check_password_hash(user.password, password):
         now = datetime.now(timezone.utc)
@@ -56,7 +56,7 @@ def api_get_tasks(current_user_id):
     tasks = (
         Task.query.filter(
             Task.user_id == current_user_id,
-            or_(Task.is_deleted.is_(False), Task.is_deleted.is_(None)),
+            Task.active_filter(),
         )
         .order_by(Task.created_at.desc())
         .all()

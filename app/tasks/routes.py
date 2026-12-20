@@ -1,10 +1,15 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash
-from flask_login import login_required, current_user
-from app.models import db, Task, Category
-from datetime import datetime
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+from sqlalchemy import func
+
 from app.form import TaskForm
+from app.models import Category, Task, db
 
 tasks = Blueprint('tasks', __name__)
+
+
+def _escape_like(value):
+    return value.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
 
 
 @tasks.route('/')
@@ -13,10 +18,15 @@ def index():
     status      = request.args.get('status',      'all')
     priority    = request.args.get('priority',    'all')
     category_id = request.args.get('category_id', 'all')
-    search      = request.args.get('search',      '')
-    page        = request.args.get('page', 1, type=int)
+    search      = request.args.get('search',      '').strip()
+    page        = request.args.get('page', 1, type=int) or 1
+    if page < 1:
+        page = 1
 
-    query = Task.query.filter_by(user_id=current_user.id)
+    query = Task.query.filter(
+        Task.user_id == current_user.id,
+        Task.active_filter(),
+    )
 
     if status == 'done':
         query = query.filter_by(done=True)
@@ -27,15 +37,23 @@ def index():
         query = query.filter_by(priority=priority)
 
     if category_id != 'all':
-        query = query.filter_by(category_id=int(category_id))
+        try:
+            parsed_cat_id = int(category_id)
+            query = query.filter_by(category_id=parsed_cat_id)
+            category_id = str(parsed_cat_id)
+        except ValueError:
+            category_id = 'all'
 
     if search:
-        query = query.filter(Task.title.ilike(f'%{search}%'))
+        escaped = _escape_like(search)
+        query = query.filter(Task.title.ilike(f'%{escaped}%', escape='\\'))
 
-    pagination = query.order_by(Task.created_at.desc()).paginate(
-        page=page, per_page=5, error_out=False
-    )
-    categories = Category.query.filter_by(user_id=current_user.id).all()
+    ordered_query = query.order_by(Task.created_at.desc())
+    pagination = ordered_query.paginate(page=page, per_page=5, error_out=False)
+    if pagination.pages and page > pagination.pages:
+        pagination = ordered_query.paginate(page=pagination.pages, per_page=5, error_out=False)
+
+    categories = Category.query.filter_by(user_id=current_user.id).order_by(Category.name.asc()).all()
 
     return render_template('tasks/index.html',
                            tasks=pagination.items,
@@ -53,16 +71,17 @@ def index():
 @tasks.route('/add', methods=['GET', 'POST'])
 @login_required
 def add():
-    categories = Category.query.filter_by(user_id=current_user.id).all()
+    categories = Category.query.filter_by(user_id=current_user.id).order_by(Category.name.asc()).all()
 
     form = TaskForm()
-    # Populate category choices dynamically — (0, 'None') as a fallback option
+    # Populate category choices dynamically — (0, 'No Category') as a fallback option
     form.category_id.choices = [(0, 'No Category')] + [(c.id, c.name) for c in categories]
 
     if form.validate_on_submit():
+        description = form.description.data.strip() if form.description.data else None
         task = Task(
-            title       = form.title.data,
-            description = form.description.data,
+            title       = form.title.data.strip(),
+            description = description or None,
             priority    = form.priority.data,
             due_date    = form.due_date.data,
             category_id = form.category_id.data if form.category_id.data != 0 else None,
@@ -82,14 +101,17 @@ def add():
 @login_required
 def edit(task_id):
     task = Task.query.filter_by(id=task_id, user_id=current_user.id).first_or_404()
-    categories = Category.query.filter_by(user_id=current_user.id).all()
+    categories = Category.query.filter_by(user_id=current_user.id).order_by(Category.name.asc()).all()
 
     form = TaskForm(obj=task)
     form.category_id.choices = [(0, 'No Category')] + [(c.id, c.name) for c in categories]
+    if request.method == 'GET' and task.category_id is None:
+        form.category_id.data = 0
 
     if form.validate_on_submit():
-        task.title       = form.title.data
-        task.description = form.description.data
+        description = form.description.data.strip() if form.description.data else None
+        task.title       = form.title.data.strip()
+        task.description = description or None
         task.priority    = form.priority.data
         task.due_date    = form.due_date.data
         task.category_id = form.category_id.data if form.category_id.data != 0 else None
@@ -102,7 +124,7 @@ def edit(task_id):
 
 
 # ── Toggle complete ─────────────────────────────────────────
-@tasks.route('/complete/<int:task_id>')
+@tasks.route('/complete/<int:task_id>', methods=['POST'])
 @login_required
 def complete(task_id):
     task = Task.query.filter_by(id=task_id, user_id=current_user.id).first_or_404()
@@ -111,30 +133,34 @@ def complete(task_id):
     return redirect(url_for('tasks.index'))
 
 
-# # ── Delete task ─────────────────────────────────────────────
-@tasks.route('/delete/<int:task_id>')
+# ── Delete task ─────────────────────────────────────────────
+@tasks.route('/delete/<int:task_id>', methods=['POST'])
 @login_required
 def delete(task_id):
     task = Task.query.filter_by(id=task_id, user_id=current_user.id).first_or_404()
+    was_hidden = bool(task.is_deleted)
     db.session.delete(task)
     db.session.commit()
     flash('Task deleted.', 'info')
+    if was_hidden:
+        return redirect(url_for('tasks.hidden'))
     return redirect(url_for('tasks.index'))
 
 
-# hide feature for now
-@tasks.route('/toggle_hide/<int:task_id>')
+# ── Hide / Unhide task ──────────────────────────────────────
+@tasks.route('/toggle_hide/<int:task_id>', methods=['POST'])
 @login_required
 def toggle_hide(task_id):
     task = Task.query.filter_by(id=task_id, user_id=current_user.id).first_or_404()
-    task.is_deleted = not task.is_deleted
+    task.is_deleted = not bool(task.is_deleted)
     db.session.commit()
 
-    # Redirect back to wherever the user came from
     if task.is_deleted:
-        return redirect(url_for('tasks.index'))       # just hid it → back to main list
-    else:
-        return redirect(url_for('tasks.hidden'))       # just unhid it → back to hidden list
+        flash('Task hidden.', 'info')
+        return redirect(url_for('tasks.index'))
+    flash('Task restored.', 'success')
+    return redirect(url_for('tasks.hidden'))
+
 
 @tasks.route('/hidden')
 @login_required
@@ -145,6 +171,7 @@ def hidden():
 
     return render_template('tasks/hidden.html', tasks=hidden_tasks)
 
+
 # ── Add category ────────────────────────────────────────────
 @tasks.route('/category/add', methods=['POST'])
 @login_required
@@ -154,9 +181,14 @@ def add_category():
         flash('Category name is required.', 'error')
         return redirect(url_for('tasks.index'))
 
-    # Check if category already exists for this user
-    existing = Category.query.filter_by(
-        name=name, user_id=current_user.id
+    if len(name) > 50:
+        flash('Category name must be 50 characters or fewer.', 'error')
+        return redirect(url_for('tasks.index'))
+
+    # Case-insensitive duplicate check per user
+    existing = Category.query.filter(
+        Category.user_id == current_user.id,
+        func.lower(Category.name) == name.lower(),
     ).first()
 
     if existing:
@@ -171,7 +203,7 @@ def add_category():
 
 
 # ── Delete category ─────────────────────────────────────────
-@tasks.route('/category/delete/<int:cat_id>')
+@tasks.route('/category/delete/<int:cat_id>', methods=['POST'])
 @login_required
 def delete_category(cat_id):
     category = Category.query.filter_by(

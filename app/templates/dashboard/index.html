@@ -3,29 +3,32 @@
 
 {% block content %}
 
-<div style="margin-bottom:20px">
-  <h2 style="font-size:20px;margin-bottom:4px">
-    Welcome, {{ current_user.username }}!
-  </h2>
-  <p style="color:#888;font-size:14px">Your task overview</p>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Welcome, {{ current_user.username }}!</h1>
+    <p class="page-subtitle">Here is your task overview</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('tasks.add') }}" class="btn btn-primary">+ Add New Task</a>
+  </div>
 </div>
 
-<!-- Stats grid — 2x2 on mobile -->
+<!-- Stats grid — 4 columns on desktop, 2x2 on mobile -->
 <div class="stats-grid">
-  <div class="stat-card">
-    <div class="stat-number" style="color:#5b4fd8">{{ total }}</div>
-    <div class="stat-label">Total</div>
+  <div class="stat-card stat-total">
+    <div class="stat-number">{{ total }}</div>
+    <div class="stat-label">Total Tasks</div>
   </div>
-  <div class="stat-card">
-    <div class="stat-number" style="color:#3B6D11">{{ done }}</div>
+  <div class="stat-card stat-done">
+    <div class="stat-number">{{ done }}</div>
     <div class="stat-label">Completed</div>
   </div>
-  <div class="stat-card">
-    <div class="stat-number" style="color:#854F0B">{{ pending }}</div>
+  <div class="stat-card stat-pending">
+    <div class="stat-number">{{ pending }}</div>
     <div class="stat-label">Pending</div>
   </div>
-  <div class="stat-card">
-    <div class="stat-number" style="color:#A32D2D">{{ overdue }}</div>
+  <div class="stat-card stat-overdue">
+    <div class="stat-number">{{ overdue }}</div>
     <div class="stat-label">Overdue</div>
   </div>
 </div>
@@ -33,79 +36,83 @@
 <!-- Progress bar -->
 <div class="progress-wrap">
   <div class="progress-header">
-    <span style="font-size:14px;font-weight:500">Overall progress</span>
-    <span style="font-size:14px;font-weight:600;color:#5b4fd8">{{ percent }}%</span>
+    <span class="progress-title">Overall progress</span>
+    <span class="progress-percent">{{ percent }}%</span>
   </div>
-  <div class="progress-track">
+  <div class="progress-track"
+       role="progressbar"
+       aria-label="Overall task completion"
+       aria-valuenow="{{ percent }}"
+       aria-valuemin="0"
+       aria-valuemax="100">
     <div class="progress-fill" style="width:{{ percent }}%"></div>
   </div>
   <div class="progress-note">{{ done }} of {{ total }} tasks completed</div>
 </div>
 
-<!-- Panels — stacked on mobile, side by side on desktop -->
+<!-- Panels — stacked on mobile/tablet, side by side on desktop -->
 <div class="dash-grid">
 
   <!-- Recent tasks -->
   <div class="dash-panel">
     <div class="dash-panel-header">
-      <span class="dash-panel-title">Recent tasks</span>
-      <a href="{{ url_for('tasks.index') }}"
-         style="font-size:12px;color:#5b4fd8;text-decoration:none">
-        View all
-      </a>
+      <h2 class="dash-panel-title">Recent tasks</h2>
+      <a href="{{ url_for('tasks.index') }}" class="panel-link">View all</a>
     </div>
     {% if recent %}
-      {% for task in recent %}
-      <div class="recent-row">
-        <span style="font-size:16px">
-          {% if task.done %}✅{% elif task.is_overdue %}🔴{% else %}⬜{% endif %}
-        </span>
-        <span class="recent-title
-          {% if task.done %}" style="color:#aaa;text-decoration:line-through
-          {% endif %}">{{ task.title }}</span>
-        <span class="badge badge-{{ task.priority }}">{{ task.priority }}</span>
+      <div class="panel-list">
+        {% for task in recent %}
+        <div class="recent-row">
+          <span class="status-dot {% if task.done %}is-done{% elif task.is_overdue %}is-overdue{% else %}is-pending{% endif %}"
+                aria-hidden="true"></span>
+          <a href="{{ url_for('tasks.edit', task_id=task.id) }}"
+             class="recent-title {% if task.done %}done{% endif %}">{{ task.title }}</a>
+          <div class="recent-badges">
+            {% if task.done %}
+              <span class="badge badge-done">done</span>
+            {% elif task.is_overdue %}
+              <span class="badge badge-overdue">overdue</span>
+            {% endif %}
+            <span class="badge badge-{{ task.priority }}">{{ task.priority }}</span>
+          </div>
+        </div>
+        {% endfor %}
       </div>
-      {% endfor %}
     {% else %}
-      <p style="font-size:13px;color:#aaa;text-align:center;padding:16px 0">
-        No tasks yet.
-        <a href="{{ url_for('tasks.add') }}" style="color:#5b4fd8">Add one!</a>
-      </p>
+      <div class="panel-empty">
+        <p>No active tasks yet.</p>
+        <a href="{{ url_for('tasks.add') }}" class="btn btn-outline btn-sm">+ Create your first task</a>
+      </div>
     {% endif %}
   </div>
 
   <!-- Categories -->
   <div class="dash-panel">
     <div class="dash-panel-header">
-      <span class="dash-panel-title">Categories</span>
+      <h2 class="dash-panel-title">Categories</h2>
+      <a href="{{ url_for('tasks.index') }}" class="panel-link">Manage</a>
     </div>
-    {% if categories %}
-      {% for cat in categories %}
-      <div class="recent-row">
-        <span style="font-size:13px;color:#534AB7;flex:1">{{ cat.name }}</span>
-        <span style="font-size:12px;color:#888">
-          {{ cat.tasks|length }} task{{ 's' if cat.tasks|length != 1 }}
-        </span>
+    {% if category_rows %}
+      <div class="panel-list">
+        {% for cat, task_count in category_rows %}
+        <div class="recent-row">
+          <a href="{{ url_for('tasks.index', category_id=cat.id) }}" class="category-link">
+            <span class="badge badge-category">{{ cat.name }}</span>
+          </a>
+          <span class="category-count">
+            {{ task_count }} task{{ 's' if task_count != 1 }}
+          </span>
+        </div>
+        {% endfor %}
       </div>
-      {% endfor %}
     {% else %}
-      <p style="font-size:13px;color:#aaa;text-align:center;padding:16px 0">
-        No categories yet.
-      </p>
+      <div class="panel-empty">
+        <p>No categories yet.</p>
+        <a href="{{ url_for('tasks.index') }}" class="btn btn-outline btn-sm">Create a category</a>
+      </div>
     {% endif %}
-    <a href="{{ url_for('tasks.index') }}"
-       style="display:block;text-align:center;margin-top:12px;
-              font-size:13px;color:#5b4fd8;text-decoration:none">
-      Manage categories
-    </a>
   </div>
 
-</div>
-
-<div style="text-align:center;margin-top:20px">
-  <a href="{{ url_for('tasks.add') }}" class="btn btn-primary">
-    + Add new task
-  </a>
 </div>
 
 {% endblock %}

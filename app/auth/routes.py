@@ -1,22 +1,44 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash
-from werkzeug.security import generate_password_hash, check_password_hash
-from flask_login import login_user, logout_user, login_required, current_user
-from app.models import db, User, Task
+from urllib.parse import urlparse
+
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required, login_user, logout_user
+from sqlalchemy import func
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from app.models import Task, User, db
 
 auth = Blueprint('auth', __name__)
 
 
+def _is_safe_redirect(target):
+    if not target:
+        return False
+    parsed = urlparse(target)
+    return not parsed.scheme and not parsed.netloc and target.startswith('/') and not target.startswith('//')
+
+
 @auth.route('/register', methods=['GET', 'POST'])
 def register():
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard.home'))
+
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
-        email    = request.form.get('email',    '').strip()
+        email    = request.form.get('email',    '').strip().lower()
         password = request.form.get('password', '')
         confirm  = request.form.get('confirm',  '')
 
         # Validation
         if not username or not email or not password:
             flash('All fields are required.', 'error')
+            return render_template('auth/register.html')
+
+        if len(username) > 80:
+            flash('Username must be 80 characters or fewer.', 'error')
+            return render_template('auth/register.html')
+
+        if len(email) > 120:
+            flash('Email must be 120 characters or fewer.', 'error')
             return render_template('auth/register.html')
 
         if len(password) < 6:
@@ -27,7 +49,7 @@ def register():
             flash('Passwords do not match.', 'error')
             return render_template('auth/register.html')
 
-        if User.query.filter_by(email=email).first():
+        if User.query.filter(func.lower(User.email) == email).first():
             flash('Email already registered.', 'error')
             return render_template('auth/register.html')
 
@@ -49,11 +71,14 @@ def register():
 
 @auth.route('/login', methods=['GET', 'POST'])
 def login():
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard.home'))
+
     if request.method == 'POST':
-        email    = request.form.get('email',    '').strip()
+        email    = request.form.get('email',    '').strip().lower()
         password = request.form.get('password', '')
 
-        user = User.query.filter_by(email=email).first()
+        user = User.query.filter(func.lower(User.email) == email).first()
 
         # Check user exists and password is correct
         if not user or not check_password_hash(user.password, password):
@@ -62,6 +87,9 @@ def login():
 
         login_user(user)
         flash(f'Welcome back, {user.username}!', 'success')
+        next_page = request.args.get('next')
+        if _is_safe_redirect(next_page):
+            return redirect(next_page)
         return redirect(url_for('dashboard.home'))
 
     return render_template('auth/login.html')
@@ -75,16 +103,17 @@ def logout():
     return redirect(url_for('auth.login'))
 
 
-from flask_login import login_required, current_user
-from datetime import datetime
-
 # ── Profile page ────────────────────────────────────────────
 @auth.route('/profile')
 @login_required
 def profile():
-    total   = Task.query.filter_by(user_id=current_user.id).count()
-    done    = Task.query.filter_by(user_id=current_user.id, done=True).count()
-    pending = Task.query.filter_by(user_id=current_user.id, done=False).count()
+    active_query = Task.query.filter(
+        Task.user_id == current_user.id,
+        Task.active_filter(),
+    )
+    total   = active_query.count()
+    done    = active_query.filter(Task.done.is_(True)).count()
+    pending = active_query.filter(Task.done.is_(False)).count()
     return render_template('auth/profile.html',
                            total=total, done=done, pending=pending)
 
@@ -101,7 +130,14 @@ def settings():
             new_username = request.form.get('username', '').strip()
             if not new_username:
                 flash('Username cannot be empty.', 'error')
-            elif User.query.filter_by(username=new_username).first():
+            elif len(new_username) > 80:
+                flash('Username must be 80 characters or fewer.', 'error')
+            elif new_username == current_user.username:
+                flash('No changes made to username.', 'info')
+            elif User.query.filter(
+                User.username == new_username,
+                User.id != current_user.id,
+            ).first():
                 flash('Username already taken.', 'error')
             else:
                 current_user.username = new_username

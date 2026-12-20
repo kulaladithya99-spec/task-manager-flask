@@ -3,34 +3,35 @@
 
 {% block content %}
 
-
-
 <div class="page-header">
-  <h2>My Tasks</h2>
-  <div style="display:flex;gap:8px">
-    <a href="{{ url_for('tasks.hidden') }}" class="btn">🗂 Hidden Tasks</a>
+  <div>
+    <h1 class="page-title">My Tasks</h1>
+    <p class="page-subtitle">Search, filter, and manage your active tasks</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('tasks.hidden') }}" class="btn">Hidden Tasks</a>
     <a href="{{ url_for('tasks.add') }}" class="btn btn-primary">+ Add Task</a>
   </div>
 </div>
 
 <!-- Filter bar -->
-<form method="GET" class="filter-bar">
-  <div class="filter-group">
-    <label class="filter-label">Search</label>
-    <input type="text" name="search" value="{{ search }}"
-           placeholder="Search tasks..." />
+<form method="GET" class="filter-bar" aria-label="Filter tasks">
+  <div class="filter-group filter-search">
+    <label for="filter-search" class="filter-label">Search</label>
+    <input id="filter-search" type="text" name="search" value="{{ search }}"
+           placeholder="Search by title..." />
   </div>
   <div class="filter-group">
-    <label class="filter-label">Status</label>
-    <select name="status">
+    <label for="filter-status" class="filter-label">Status</label>
+    <select id="filter-status" name="status">
       <option value="all"     {% if status=='all'     %}selected{% endif %}>All</option>
       <option value="pending" {% if status=='pending' %}selected{% endif %}>Pending</option>
       <option value="done"    {% if status=='done'    %}selected{% endif %}>Done</option>
     </select>
   </div>
   <div class="filter-group">
-    <label class="filter-label">Priority</label>
-    <select name="priority">
+    <label for="filter-priority" class="filter-label">Priority</label>
+    <select id="filter-priority" name="priority">
       <option value="all"    {% if priority=='all'    %}selected{% endif %}>All</option>
       <option value="high"   {% if priority=='high'   %}selected{% endif %}>High</option>
       <option value="medium" {% if priority=='medium' %}selected{% endif %}>Medium</option>
@@ -38,8 +39,8 @@
     </select>
   </div>
   <div class="filter-group">
-    <label class="filter-label">Category</label>
-    <select name="category_id">
+    <label for="filter-category" class="filter-label">Category</label>
+    <select id="filter-category" name="category_id">
       <option value="all">All categories</option>
       {% for cat in categories %}
       <option value="{{ cat.id }}"
@@ -56,30 +57,37 @@
 </form>
 
 <!-- Category manager -->
-<details style="background:#fff;border:1px solid #e5e5e5;
-                border-radius:12px;padding:14px;margin-bottom:16px">
-  <summary style="font-size:13px;font-weight:500;
-                  cursor:pointer;color:#534AB7">
-    Manage categories
+<details class="category-panel">
+  <summary class="category-summary">
+    <span>Manage categories ({{ categories|length }})</span>
+    <svg class="summary-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true">
+      <path d="M6 9l6 6 6-6"/>
+    </svg>
   </summary>
-  <div style="margin-top:14px">
-    <form method="POST" action="{{ url_for('tasks.add_category') }}"
-          style="display:flex;gap:8px;margin-bottom:12px">
+  <div class="category-panel-body">
+    <form method="POST" action="{{ url_for('tasks.add_category') }}" class="category-add-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-      <input type="text" name="name" placeholder="New category..."
-             style="flex:1;padding:8px 10px;border:1px solid #ddd;
-                    border-radius:8px;font-size:14px"/>
+      <label for="new-category-name" class="sr-only">New category name</label>
+      <input id="new-category-name" type="text" name="name" placeholder="New category..."
+             required maxlength="50" class="category-add-input"/>
       <button type="submit" class="btn btn-primary">Add</button>
     </form>
     {% if categories %}
-    <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <div class="category-chips">
       {% for cat in categories %}
-      <div style="display:flex;align-items:center;gap:6px;
-                  background:#EEEDFE;border-radius:20px;padding:4px 10px">
-        <span style="font-size:12px;color:#534AB7">{{ cat.name }}</span>
-        <a href="{{ url_for('tasks.delete_category', cat_id=cat.id) }}"
-           style="font-size:11px;color:#A32D2D;text-decoration:none"
-           onclick="return confirm('Delete category?')">✕</a>
+      <div class="cat-chip">
+        <span class="cat-chip-name">{{ cat.name }}</span>
+        <form method="POST" action="{{ url_for('tasks.delete_category', cat_id=cat.id) }}"
+              class="cat-chip-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit"
+                  class="cat-chip-delete"
+                  aria-label="Delete category {{ cat.name }}"
+                  title="Delete category {{ cat.name }}"
+                  onclick="return confirm('Delete category?')">✕</button>
+        </form>
       </div>
       {% endfor %}
     </div>
@@ -88,22 +96,22 @@
 </details>
 
 <!-- Task count -->
-<p style="font-size:13px;color:#888;margin-bottom:10px">
-  {{ tasks|length }} task{{ 's' if tasks|length != 1 }}
-</p>
+<div class="task-list-meta">
+  <p class="task-count">
+    {{ pagination.total }} task{{ 's' if pagination.total != 1 }}
+  </p>
+</div>
 
 <!-- Task list -->
 {% if tasks %}
   {% for task in tasks %}
-  <div class="task-card {% if task.done %}done{% endif %}
-              {% if task.is_overdue %}overdue{% endif %}">
+  <article class="task-card {% if task.done %}done{% endif %} {% if task.is_overdue %}overdue{% endif %}">
 
     <div class="task-top">
       <div class="task-title {% if task.done %}done{% endif %}">
         {{ task.title }}
         {% if task.description %}
-        <div style="font-size:13px;color:#888;font-weight:400;
-                    margin-top:3px;text-decoration:none">
+        <div class="task-desc">
           {{ task.description }}
         </div>
         {% endif %}
@@ -112,6 +120,9 @@
 
     <!-- Badges -->
     <div class="task-meta">
+      {% if task.done %}
+      <span class="badge badge-done">Completed</span>
+      {% endif %}
       <span class="badge badge-{{ task.priority }}">
         {{ task.priority }} priority
       </span>
@@ -128,51 +139,77 @@
 
     <!-- Action buttons -->
     <div class="task-actions">
-      <a href="{{ url_for('tasks.complete', task_id=task.id) }}"
-         class="btn {% if task.done %}btn-outline{% endif %}"
-         style="font-size:13px;padding:7px 10px">
-        {% if task.done %}↩ Undo{% else %}✓ Done{% endif %}
-      </a>
+      <form method="POST" action="{{ url_for('tasks.complete', task_id=task.id) }}" class="task-action-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit"
+                class="btn task-action-btn {% if task.done %}btn-outline{% endif %}">
+          {% if task.done %}<span aria-hidden="true">↩</span> Undo{% else %}<span aria-hidden="true">✓</span> Done{% endif %}
+        </button>
+      </form>
       <a href="{{ url_for('tasks.edit', task_id=task.id) }}"
-         class="btn" style="font-size:13px;padding:7px 10px">
-        ✏ Edit
+         class="btn task-action-btn">
+        <span aria-hidden="true">✏</span> Edit
       </a>
-      <a href="{{ url_for('tasks.delete', task_id=task.id) }}"
-         class="btn btn-danger"
-         style="font-size:13px;padding:7px 10px"
-         onclick="return confirm('Delete this task?')">
-        🗑 Delete
-      </a>
-      <a href="{{ url_for('tasks.toggle_hide', task_id=task.id) }}"
-        class="btn btn-outline"
-        style="font-size:13px;padding:7px 10px">
-        {% if task.is_deleted %}📂 Unhide{% else %}📁 Hide{% endif %}
-</a>
+      <form method="POST" action="{{ url_for('tasks.toggle_hide', task_id=task.id) }}" class="task-action-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit"
+                class="btn btn-outline task-action-btn">
+          {% if task.is_deleted %}<span aria-hidden="true">📂</span> Unhide{% else %}<span aria-hidden="true">📁</span> Hide{% endif %}
+        </button>
+      </form>
+      <form method="POST" action="{{ url_for('tasks.delete', task_id=task.id) }}" class="task-action-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit"
+                class="btn btn-danger task-action-btn"
+                onclick="return confirm('Delete this task?')">
+          <span aria-hidden="true">🗑</span> Delete
+        </button>
+      </form>
     </div>
 
-  </div>
+  </article>
   {% endfor %}
 
 {% else %}
-  <div class="empty-state">
-    <div class="empty-icon">📋</div>
-    <div class="empty-text">No tasks found</div>
-    <a href="{{ url_for('tasks.add') }}" class="btn btn-primary">
-      Add your first task
-    </a>
+  {% set has_active_filters = search or status != 'all' or priority != 'all' or category_id != 'all' %}
+  <div class="card empty-state">
+    {% if has_active_filters %}
+      <div class="empty-icon" aria-hidden="true">🔍</div>
+      <div class="empty-title">No matching tasks</div>
+      <div class="empty-text">No tasks match your current search or filter criteria.</div>
+      <div class="empty-actions">
+        <a href="{{ url_for('tasks.index') }}" class="btn btn-primary">Clear Filters</a>
+        <a href="{{ url_for('tasks.add') }}" class="btn">+ Add Task</a>
+      </div>
+    {% else %}
+      <div class="empty-icon" aria-hidden="true">📋</div>
+      <div class="empty-title">No tasks yet</div>
+      <div class="empty-text">Create your first task to start tracking priorities and due dates.</div>
+      <a href="{{ url_for('tasks.add') }}" class="btn btn-primary">
+        + Add your first task
+      </a>
+    {% endif %}
   </div>
 {% endif %}
 
-<div class="pagination">
+{% if pagination.pages > 1 %}
+<nav class="pagination" aria-label="Task pagination">
     {% if pagination.has_prev %}
-        <a href="{{ url_for('tasks.index', page=pagination.prev_num, status=status, priority=priority, category_id=category_id, search=search) }}">« Previous</a>
+        <a class="btn pagination-btn"
+           href="{{ url_for('tasks.index', page=pagination.prev_num, status=status, priority=priority, category_id=category_id, search=search) }}">« Previous</a>
+    {% else %}
+        <span class="btn pagination-btn is-disabled" aria-disabled="true">« Previous</span>
     {% endif %}
 
-    <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
+    <span class="pagination-status" aria-current="page">Page {{ pagination.page }} of {{ pagination.pages }}</span>
 
     {% if pagination.has_next %}
-        <a href="{{ url_for('tasks.index', page=pagination.next_num, status=status, priority=priority, category_id=category_id, search=search) }}">Next »</a>
+        <a class="btn pagination-btn"
+           href="{{ url_for('tasks.index', page=pagination.next_num, status=status, priority=priority, category_id=category_id, search=search) }}">Next »</a>
+    {% else %}
+        <span class="btn pagination-btn is-disabled" aria-disabled="true">Next »</span>
     {% endif %}
-</div>
+</nav>
+{% endif %}
 
 {% endblock %}

@@ -2,14 +2,14 @@
 {% block title %}Page Not Found{% endblock %}
 
 {% block content %}
-<div style="text-align:center;padding:80px 0">
-  <div style="font-size:64px;margin-bottom:16px">🔍</div>
-  <h2 style="font-size:24px;margin-bottom:8px">Page not found</h2>
-  <p style="color:#888;font-size:14px;margin-bottom:24px">
+<div class="card empty-state error-card">
+  <div class="empty-icon error-icon" aria-hidden="true">🔍</div>
+  <h1 class="page-title" style="margin-bottom:8px">Page not found</h1>
+  <p class="empty-text" style="margin-bottom:24px">
     The page you're looking for doesn't exist.
   </p>
   <a href="{{ url_for('dashboard.home') }}" class="btn btn-primary">
-    Go to dashboard
+    {% if current_user.is_authenticated %}Go to dashboard{% else %}Back to home{% endif %}
   </a>
 </div>
 {% endblock %}

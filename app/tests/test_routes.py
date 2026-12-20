@@ -303,18 +303,19 @@ def test_delete_task_and_ownership(client):
         data={'email': 'other@example.com', 'password': 'passOther'},
         follow_redirects=True,
     )
-    blocked = client.get(f'/tasks/delete/{task_id}')
+    assert client.get(f'/tasks/delete/{task_id}').status_code == 405
+    blocked = client.post(f'/tasks/delete/{task_id}')
     assert blocked.status_code == 404
 
     client.post('/auth/logout', follow_redirects=True)
 
-    # Owner can delete their own task
+    # Owner can delete their own task via POST
     client.post(
         '/auth/login',
         data={'email': 'owner@example.com', 'password': 'passOwner'},
         follow_redirects=True,
     )
-    deleted = client.get(f'/tasks/delete/{task_id}', follow_redirects=True)
+    deleted = client.post(f'/tasks/delete/{task_id}', follow_redirects=True)
     assert deleted.status_code == 200
     assert b'Task deleted.' in deleted.data
 
